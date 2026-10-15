@@ -1,7 +1,12 @@
-import subprocess
-import pandas as pd
+from __future__ import annotations
+
 from pathlib import Path
-from main import results
+
+import pandas as pd
+
+from ai_model.predict import run_prediction
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def make_tipp(pred_home: float, pred_away: float, draw_threshold: float = 0.2) -> str:
@@ -9,11 +14,6 @@ def make_tipp(pred_home: float, pred_away: float, draw_threshold: float = 0.2) -
         avg = round((pred_home + pred_away) / 2)
         return f"{avg}:{avg}"
     return f"{round(pred_home)}:{round(pred_away)}"
-
-
-results['Tipp'] = results.apply(
-    lambda row: make_tipp(row['Pred_GoalsFor_Home'], row['Pred_GoalsFor_Away']), axis=1
-)
 
 
 def format_raw_table(results: pd.DataFrame) -> str:
@@ -43,6 +43,10 @@ TIPP_RULE_EXPLANATION = (
 
 
 def build_readme_block(results: pd.DataFrame) -> str:
+    results = results.copy()
+    results["Tipp"] = results.apply(
+        lambda row: make_tipp(row["Pred_GoalsFor_Home"], row["Pred_GoalsFor_Away"]), axis=1
+    )
     return (
         "### Raw predictions\n\n"
         f"{format_raw_table(results)}\n\n"
@@ -53,7 +57,7 @@ def build_readme_block(results: pd.DataFrame) -> str:
 
 
 def update_readme(readme_path: Path, block_content: str) -> None:
-    content = readme_path.read_text(encoding='utf-8')
+    content = readme_path.read_text(encoding="utf-8")
     start_marker, end_marker = "<!-- TIPPS_START -->", "<!-- TIPPS_END -->"
     block = f"{start_marker}\n{block_content}\n{end_marker}"
 
@@ -64,16 +68,15 @@ def update_readme(readme_path: Path, block_content: str) -> None:
     else:
         content += f"\n\n{block}\n"
 
-    readme_path.write_text(content, encoding='utf-8')
+    readme_path.write_text(content, encoding="utf-8")
 
 
-readme_path = Path("README.md")
-update_readme(readme_path, build_readme_block(results))
+def main() -> None:
+    results = run_prediction()
+    readme_path = REPO_ROOT / "README.md"
+    update_readme(readme_path, build_readme_block(results))
+    print(f"README refreshed at {readme_path}.")
 
-subprocess.run(["git", "add", "README.md"], check=True)
-diff = subprocess.run(["git", "diff", "--cached", "--quiet"])
-if diff.returncode == 0:
-    print("Keine Änderungen an README.md, kein Commit.")
-else:
-    subprocess.run(["git", "commit", "-m", "new matchday preds"], check=True)
-    subprocess.run(["git", "push"], check=True)
+
+if __name__ == "__main__":
+    main()

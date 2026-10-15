@@ -1,6 +1,10 @@
-import pandas as pd
-import numpy as np
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 
 
 def rename_cols(df: pd.DataFrame) -> pd.DataFrame:
@@ -153,11 +157,8 @@ def build_features(d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == '__main__':
-    PROJECT_ROOT = Path(__file__).resolve().parent
-    DATA_DIR = PROJECT_ROOT / "data" / "processed"
-
-    d1 = pd.read_csv(DATA_DIR / "d1_clean.csv")
-    d2 = pd.read_csv(DATA_DIR / "d2_clean.csv")
+    d1 = pd.read_csv(PROCESSED_DIR / "d1_clean.csv")
+    d2 = pd.read_csv(PROCESSED_DIR / "d2_clean.csv")
 
     features = build_features(d1, d2)
 

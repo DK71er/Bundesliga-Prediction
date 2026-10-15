@@ -1,4 +1,4 @@
-from splitting_data import Xtrain, ytrain, Xval, yval, Xtest, ytest
+from ai_model.splitting_data import Xtrain, ytrain, Xval, yval, Xtest, ytest
 from xgboost import XGBRegressor
 import pandas as pd
 from sklearn.metrics import root_mean_squared_error

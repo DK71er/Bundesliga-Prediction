@@ -1,7 +1,8 @@
 import optuna
 from optuna.pruners import MedianPruner
-from splitting_data import Xtrain, ytrain, Xval, yval, Xtest, ytest
 from xgboost import XGBRegressor
+
+from ai_model.splitting_data import Xtrain, ytrain, Xval, yval, Xtest, ytest
 
 
 def make_objective(venue: str):
