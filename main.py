@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import argparse
 
+from ai_model.config import DEFAULT_BASE_URL, DEFAULT_SEASON
 from ai_model.predict import run_prediction
-from scripts.update_data import DEFAULT_BASE_URL, DEFAULT_SEASON, refresh_schedule
+from ai_model.prep import refresh_schedule
 
 
 def build_parser() -> argparse.ArgumentParser:
