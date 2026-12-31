@@ -6,6 +6,8 @@ __pycache__/
 .mypy_cache/
 *.egg-info/
 .env
+.claude/settings.local.json
+CLAUDE.local.md
 .DS_Store
 legend_csvs.txt
 fe_improve_log.csv
