@@ -1,110 +1,37 @@
-from __future__ import annotations
-
-from pathlib import Path
+"""Predict the goals of the next matchday."""
 
 import pandas as pd
-from xgboost import XGBRegressor
 
-from ai_model.create_future_features import generate_future_features
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = REPO_ROOT / "data" / "processed"
-
-FEATURE_COLS_DROP = [
-    "Date",
-    "Div",
-    "Result_Home",
-    "GoalsForHT_Home",
-    "HTResult_Home",
-    "TeamShots_Home",
-    "TeamShotsOnTarget_Home",
-    "TeamCorners_Home",
-    "TeamFouls_Home",
-    "TeamYellow_Home",
-    "TeamRed_Home",
-    "PointsFor_Home",
-    "Result_Away",
-    "GoalsForHT_Away",
-    "HTResult_Away",
-    "TeamShots_Away",
-    "TeamShotsOnTarget_Away",
-    "TeamCorners_Away",
-    "TeamFouls_Away",
-    "TeamYellow_Away",
-    "TeamRed_Away",
-    "PointsFor_Away",
-]
+from ai_model.config import PROCESSED_DIR
+from ai_model.features import generate_future_features
+from ai_model.model import train_models, x_y_split
 
 
-def x_y_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    y = df[["GoalsFor_Home", "GoalsFor_Away"]]
-    x = df.drop(columns=["GoalsFor_Home", "GoalsFor_Away"] + FEATURE_COLS_DROP)
-    return x, y
-
-
-def align_categoricals(train_df: pd.DataFrame, future_df: pd.DataFrame, cat_cols: list[str]) -> None:
-    for col in cat_cols:
+def align_categoricals(train_df: pd.DataFrame, future_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Give both frames the same category codes; order of first appearance, training rows first."""
+    train_df, future_df = train_df.copy(), future_df.copy()
+    for col in train_df.select_dtypes(include=["object", "string"]).columns:
         categories = pd.concat([train_df[col], future_df[col]]).astype("object").unique()
         cat_type = pd.CategoricalDtype(categories=categories)
         train_df[col] = train_df[col].astype(cat_type)
         future_df[col] = future_df[col].astype(cat_type)
+    return train_df, future_df
+
+
+def predict_matches(features: pd.DataFrame, future_features: pd.DataFrame) -> pd.DataFrame:
+    """Train on all played matches, predict the future ones. Reads and writes no files."""
+    Xtrain, ytrain = x_y_split(features)
+    Xtrain, Xfuture = align_categoricals(Xtrain, future_features[Xtrain.columns])
+    models = train_models(Xtrain, ytrain)
+
+    results = future_features[["Date", "Team_Home", "Team_Away"]].copy()
+    for venue, model in models.items():
+        results[f"Pred_GoalsFor_{venue}"] = model.predict(Xfuture).round(2)
+    return results
 
 
 def run_prediction(matchday: int = 1) -> pd.DataFrame:
     features = pd.read_csv(PROCESSED_DIR / "features.csv")
-    future_features = generate_future_features(matchday=matchday)
-
-    Xtrain, ytrain = x_y_split(features)
-    Xfuture = future_features.drop(columns=[c for c in FEATURE_COLS_DROP if c in future_features.columns])
-    Xfuture = Xfuture[Xtrain.columns]
-
-    cat_cols = Xtrain.select_dtypes(include=["object", "string"]).columns.tolist()
-    align_categoricals(Xtrain, Xfuture, cat_cols)
-
-    params_model_home = {
-        "objective": "count:poisson",
-        "n_estimators": 275,
-        "max_depth": 6,
-        "learning_rate": 0.01,
-        "subsample": 0.872,
-        "colsample_bytree": 0.605,
-        "min_child_weight": 1,
-        "gamma": 2.54,
-        "reg_alpha": 0.202,
-        "reg_lambda": 8.35,
-        "enable_categorical": True,
-    }
-
-    params_model_away = {
-        "objective": "count:poisson",
-        "n_estimators": 274,
-        "max_depth": 3,
-        "learning_rate": 0.034,
-        "subsample": 0.624,
-        "colsample_bytree": 0.622,
-        "min_child_weight": 2,
-        "gamma": 0.0133,
-        "reg_alpha": 0.449,
-        "reg_lambda": 2.53,
-        "enable_categorical": True,
-    }
-
-    model_home = XGBRegressor(**params_model_home)
-    model_away = XGBRegressor(**params_model_away)
-
-    model_home.fit(Xtrain, ytrain["GoalsFor_Home"], verbose=0)
-    model_away.fit(Xtrain, ytrain["GoalsFor_Away"], verbose=0)
-
-    pred_home = model_home.predict(Xfuture)
-    pred_away = model_away.predict(Xfuture)
-
-    results = future_features[["Date", "Team_Home", "Team_Away"]].copy()
-    results["Pred_GoalsFor_Home"] = pred_home.round(2)
-    results["Pred_GoalsFor_Away"] = pred_away.round(2)
-
+    results = predict_matches(features, generate_future_features(matchday=matchday))
     print(results.to_string(index=False))
     return results
-
-
-if __name__ == "__main__":
-    run_prediction()

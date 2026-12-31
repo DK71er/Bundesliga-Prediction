@@ -1,13 +1,43 @@
-import argparse
+"""Data preparation: merge the raw season files and download the fixture list."""
+
 import json
 from pathlib import Path
 
 import pandas as pd
 import requests
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SEASON = 2026
-DEFAULT_BASE_URL = "https://api.openligadb.de/getmatchdata/bl1"
+from ai_model.config import (
+    DEFAULT_BASE_URL,
+    DEFAULT_SEASON,
+    FIRST_SEASON,
+    FIXTURES_PATH,
+    JSON_DIR,
+    LAST_SEASON,
+    PROCESSED_DIR,
+    RAW_DIR,
+)
+
+KEEP_COLS = [
+    "HomeTeam", "AwayTeam", "Div", "Season", "Date", "FTR", "FTHG", "FTAG", "HTHG", "HTAG", "HTR",
+    "HS", "AS", "HST", "AST", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR",
+]
+
+
+def load_raw(division: int) -> pd.DataFrame:
+    seasons = []
+    for season in range(FIRST_SEASON, LAST_SEASON + 1):
+        df = pd.read_csv(RAW_DIR / f"{season % 100}_{season % 100 + 1}_D{division}.csv")
+        df["Season"] = season
+        seasons.append(df)
+    return pd.concat(seasons, ignore_index=True)[KEEP_COLS]
+
+
+def clean_all(output_dir: Path = PROCESSED_DIR) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    # D1 has exactly one match without statistics. D2 keeps its NaNs: it has no
+    # statistics at all for 2010-2016 and would lose those seasons.
+    load_raw(1).dropna(subset=["HS"]).to_csv(output_dir / "d1_clean.csv", index=False)
+    load_raw(2).to_csv(output_dir / "d2_clean.csv", index=False)
 
 
 def get_json(
@@ -64,7 +94,7 @@ def create_csv_from_json(json_dir: Path, season: int, output_path: Path | None =
     df = df[["Team_Home", "Team_Away", "Date", "Matchday_Home", "Matchday_Away", "Season"]]
     df = df.sort_values("Date").reset_index(drop=True)
 
-    output_path = output_path or REPO_ROOT / "new_matchday.csv"
+    output_path = output_path or FIXTURES_PATH
     output_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(output_path, index=False)
     print(f"Saved generated fixture CSV in {output_path}!")
@@ -79,31 +109,6 @@ def refresh_schedule(
     start_matchday: int = 1,
     end_matchday: int = 34,
 ) -> pd.DataFrame:
-    json_dir = json_dir or REPO_ROOT / "data" / "json"
+    json_dir = json_dir or JSON_DIR
     get_json(base_url, season, json_dir, start_matchday=start_matchday, end_matchday=end_matchday)
     return create_csv_from_json(json_dir, season, output_path=output_path)
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Download and convert the latest Bundesliga fixtures.")
-    parser.add_argument("--season", type=int, default=DEFAULT_SEASON, help="Season to fetch.")
-    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="OpenLigaDB base URL.")
-    parser.add_argument("--start-matchday", type=int, default=1, help="First matchday to sync.")
-    parser.add_argument("--end-matchday", type=int, default=34, help="Last matchday to sync.")
-    parser.add_argument("--output", type=Path, default=REPO_ROOT / "new_matchday.csv", help="Destination CSV for the fixture list.")
-    return parser
-
-
-def main() -> None:
-    args = build_parser().parse_args()
-    refresh_schedule(
-        season=args.season,
-        base_url=args.base_url,
-        output_path=args.output,
-        start_matchday=args.start_matchday,
-        end_matchday=args.end_matchday,
-    )
-
-
-if __name__ == "__main__":
-    main()
