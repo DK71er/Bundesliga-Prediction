@@ -1,9 +1,17 @@
-#credit: https://dashee87.github.io/football/python/predicting-football-results-with-statistical-modelling-dixon-coles-and-time-weighting/
+"""Dixon-Coles experiment with time weighting. Not used by the pipeline.
+
+Credit: https://dashee87.github.io/football/python/predicting-football-results-with-statistical-modelling-dixon-coles-and-time-weighting/
+
+Known defects (not fixed):
+- get_data parses dates without dayfirst=True.
+- build_temp_model needs the FTR column, which get_data does not load.
+- check_xi needs a global `data` that the worker processes do not have (Windows).
+"""
 import pandas as pd
 import numpy as np
 import pickle
-from scipy.stats import poisson,skellam
-from scipy.optimize import minimize, fmin
+from scipy.optimize import minimize
+from scipy.stats import poisson
 from multiprocessing import Pool
 
 from ai_model.config import PROCESSED_DIR
@@ -23,48 +31,6 @@ def rho_correction(x, y, lambda_x, mu_y, rho):
         return 1 - rho
     else:
         return 1.0
-
-def solve_parameters(dataset, debug = False, init_vals=None, options={'disp': True, 'maxiter':100},
-                     constraints=None, **kwargs):
-    teams = np.sort(dataset['HomeTeam'].unique())
-    # check for no weirdness in dataset
-    away_teams = np.sort(dataset['AwayTeam'].unique())
-    if not np.array_equal(teams, away_teams):
-        raise ValueError("Something's not right")
-    n_teams = len(teams)
-    if init_vals is None:
-        # random initialisation of model parameters
-        init_vals = np.concatenate((np.random.uniform(0,1,(n_teams)), # attack strength
-                                      np.random.uniform(0,-1,(n_teams)), # defence strength
-                                      np.array([0, 1.0]) # rho (score correction), gamma (home advantage)
-                                     ))
-    if constraints is None:
-        # Summe der Attack-Staerken auf n_teams fixieren (statt hardcoded 20 aus dem
-        # Premier-League-Original) -- sonst ist die Nebenbedingung bei abweichender
-        # Teamzahl (D1+D2 kombiniert, mehrere Saisons) einfach falsch.
-        constraints = [{'type': 'eq', 'fun': lambda x: sum(x[:n_teams]) - n_teams}]
-
-    def dc_log_like(x, y, alpha_x, beta_x, alpha_y, beta_y, rho, gamma):
-        lambda_x, mu_y = np.exp(alpha_x + beta_y + gamma), np.exp(alpha_y + beta_x) 
-        return (np.log(rho_correction(x, y, lambda_x, mu_y, rho)) + 
-                np.log(poisson.pmf(x, lambda_x)) + np.log(poisson.pmf(y, mu_y)))
-
-    def estimate_paramters(params):
-        score_coefs = dict(zip(teams, params[:n_teams]))
-        defend_coefs = dict(zip(teams, params[n_teams:(2*n_teams)]))
-        rho, gamma = params[-2:]
-        log_like = [dc_log_like(row.HomeGoals, row.AwayGoals, score_coefs[row.HomeTeam], defend_coefs[row.HomeTeam],
-                     score_coefs[row.AwayTeam], defend_coefs[row.AwayTeam], rho, gamma) for row in dataset.itertuples()]
-        return -sum(log_like)
-    opt_output = minimize(estimate_paramters, init_vals, options=options, constraints = constraints, **kwargs)
-    if debug:
-        # sort of hacky way to investigate the output of the optimisation process
-        return opt_output
-    else:
-        return dict(zip(["attack_"+team for team in teams] + 
-                        ["defence_"+team for team in teams] +
-                        ['rho', 'home_adv'],
-                        opt_output.x)) 
 
 def dixon_coles_simulate_match(params_dict, homeTeam, awayTeam, max_goals=10):
     team_avgs = calc_means(params_dict, homeTeam, awayTeam)
@@ -91,7 +57,7 @@ def solve_parameters_decay(dataset, xi=0.001, debug = False, init_vals=None, opt
                                       np.array([0,1.0]) # rho (score correction), gamma (home advantage)
                                      ))
     if constraints is None:
-        # gleiche Begruendung wie in solve_parameters: dynamisch statt hardcoded 20
+        # dynamisch statt hardcoded 20 (Original: Premier League), da die Teamzahl abweichen kann
         constraints = [{'type': 'eq', 'fun': lambda x: sum(x[:n_teams]) - n_teams}]
 
     def dc_log_like_decay(x, y, alpha_x, beta_x, alpha_y, beta_y, rho, gamma, t, xi=xi):
