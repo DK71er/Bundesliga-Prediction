@@ -4,7 +4,7 @@ import pandas as pd
 from xgboost import XGBRegressor
 
 from ai_model.config import MODEL_PARAMS, NON_FEATURE_COLS, PROCESSED_DIR, TARGET_COLS
-from ai_model.create_future_features import generate_future_features
+from ai_model.features import generate_future_features
 
 
 def x_y_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:

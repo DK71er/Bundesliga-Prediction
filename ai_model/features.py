@@ -1,7 +1,9 @@
+"""Build model features from the cleaned match tables."""
+
 import numpy as np
 import pandas as pd
 
-from ai_model.config import PROCESSED_DIR
+from ai_model.config import FIXTURES_PATH, PROCESSED_DIR, REVERSE_MAP
 
 
 def rename_cols(df: pd.DataFrame) -> pd.DataFrame:
@@ -92,7 +94,7 @@ def add_feature(df: pd.DataFrame) -> pd.DataFrame:
 def build_features(d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
     """Kompletter FE-Pipeline-Schritt: rohe d1/d2 (HomeTeam/AwayTeam/FTHG/... Schema,
     inkl. optionaler NaN-Zeilen fuer zukuenftige Spiele) -> finales wide features-df.
-    Wird sowohl vom Trainings-Skript als auch von create_future_features.py genutzt."""
+    Wird sowohl fuer das Training als auch von build_future_features() genutzt."""
 
     d1_big = rename_cols(d1)
     d2_big = rename_cols(d2)
@@ -153,17 +155,62 @@ def build_features(d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
     return features
 
 
-if __name__ == '__main__':
-    d1 = pd.read_csv(PROCESSED_DIR / "d1_clean.csv")
-    d2 = pd.read_csv(PROCESSED_DIR / "d2_clean.csv")
+def get_next_matchday(schedule: pd.DataFrame, d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
+    """Keep only the next not-yet-played matchday in the full fixture list."""
+    last_known_date = pd.concat(
+        [
+            pd.to_datetime(d1["Date"], format="mixed", dayfirst=True),
+            pd.to_datetime(d2["Date"], format="mixed", dayfirst=True),
+        ]
+    ).max()
 
-    features = build_features(d1, d2)
+    upcoming = schedule[schedule["Date"] > last_known_date].copy()
+    next_matchday_num = upcoming["Matchday_Home"].min()
+    return upcoming[upcoming["Matchday_Home"] == next_matchday_num].copy()
 
-    mask = (features['Season'] == 2025) & (features['Div'] == 'D1')
-    temp = features[mask]
-    print(temp['Team_Home'].unique())
 
-    debug = False
-    if debug:
-        features.to_csv(DATA_DIR / "features.csv", index=False)
-        print(f"Saved df in {DATA_DIR}!")
+def to_raw_schema(next_matchday: pd.DataFrame, raw_columns: pd.Index) -> pd.DataFrame:
+    df = next_matchday.rename(columns={"Team_Home": "HomeTeam", "Team_Away": "AwayTeam"})
+    df["HomeTeam"] = df["HomeTeam"].replace(REVERSE_MAP)
+    df["AwayTeam"] = df["AwayTeam"].replace(REVERSE_MAP)
+    df["Div"] = "D1"
+
+    for col in raw_columns:
+        if col not in df.columns:
+            df[col] = np.nan
+
+    return df[raw_columns]
+
+
+def sanity_check_teams(next_matchday_raw: pd.DataFrame, d1: pd.DataFrame, d2: pd.DataFrame) -> None:
+    raw_teams = set(d1["HomeTeam"]) | set(d1["AwayTeam"]) | set(d2["HomeTeam"]) | set(d2["AwayTeam"])
+    new_teams = set(next_matchday_raw["HomeTeam"]) | set(next_matchday_raw["AwayTeam"])
+    unmatched = new_teams - raw_teams
+    if unmatched:
+        print(f"WARNING: unknown teams after mapping; rolling features will be NaN: {unmatched}")
+
+
+def build_future_features(d1: pd.DataFrame, d2: pd.DataFrame, schedule: pd.DataFrame) -> pd.DataFrame:
+    """Features for the next unplayed matchday. Reads and writes no files."""
+    schedule = schedule.assign(Date=pd.to_datetime(schedule["Date"]))
+    next_matchday = get_next_matchday(schedule, d1, d2)
+    next_matchday_raw = to_raw_schema(next_matchday, d1.columns)
+    sanity_check_teams(next_matchday_raw, d1, d2)
+
+    # Fed into both leagues because promoted teams only have history in D2;
+    # build_features keeps the version with fewer NaNs.
+    features = build_features(
+        pd.concat([d1, next_matchday_raw], ignore_index=True),
+        pd.concat([d2, next_matchday_raw], ignore_index=True),
+    )
+    return features[features["Date"].isin(next_matchday["Date"])].copy()
+
+
+def generate_future_features(matchday: int = 1) -> pd.DataFrame:
+    future_features = build_future_features(
+        pd.read_csv(PROCESSED_DIR / "d1_clean.csv"),
+        pd.read_csv(PROCESSED_DIR / "d2_clean.csv"),
+        pd.read_csv(FIXTURES_PATH),
+    )
+    future_features.to_csv(PROCESSED_DIR / f"future_features_md{matchday}.csv", index=False)
+    return future_features
