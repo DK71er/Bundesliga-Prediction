@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bl-tipper"
 version = "0.1.0"
-description = "Bundesliga match prediction project using XGBoost and Dixon-Coles models."
+description = "Bundesliga match prediction project using XGBoost."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
