@@ -1,44 +1,15 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 from xgboost import XGBRegressor
 
+from ai_model.config import MODEL_PARAMS, NON_FEATURE_COLS, PROCESSED_DIR, TARGET_COLS
 from ai_model.create_future_features import generate_future_features
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = REPO_ROOT / "data" / "processed"
-
-FEATURE_COLS_DROP = [
-    "Date",
-    "Div",
-    "Result_Home",
-    "GoalsForHT_Home",
-    "HTResult_Home",
-    "TeamShots_Home",
-    "TeamShotsOnTarget_Home",
-    "TeamCorners_Home",
-    "TeamFouls_Home",
-    "TeamYellow_Home",
-    "TeamRed_Home",
-    "PointsFor_Home",
-    "Result_Away",
-    "GoalsForHT_Away",
-    "HTResult_Away",
-    "TeamShots_Away",
-    "TeamShotsOnTarget_Away",
-    "TeamCorners_Away",
-    "TeamFouls_Away",
-    "TeamYellow_Away",
-    "TeamRed_Away",
-    "PointsFor_Away",
-]
 
 
 def x_y_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    y = df[["GoalsFor_Home", "GoalsFor_Away"]]
-    x = df.drop(columns=["GoalsFor_Home", "GoalsFor_Away"] + FEATURE_COLS_DROP)
+    y = df[TARGET_COLS]
+    x = df.drop(columns=TARGET_COLS + NON_FEATURE_COLS)
     return x, y
 
 
@@ -55,42 +26,14 @@ def run_prediction(matchday: int = 1) -> pd.DataFrame:
     future_features = generate_future_features(matchday=matchday)
 
     Xtrain, ytrain = x_y_split(features)
-    Xfuture = future_features.drop(columns=[c for c in FEATURE_COLS_DROP if c in future_features.columns])
+    Xfuture = future_features.drop(columns=[c for c in NON_FEATURE_COLS if c in future_features.columns])
     Xfuture = Xfuture[Xtrain.columns]
 
     cat_cols = Xtrain.select_dtypes(include=["object", "string"]).columns.tolist()
     align_categoricals(Xtrain, Xfuture, cat_cols)
 
-    params_model_home = {
-        "objective": "count:poisson",
-        "n_estimators": 275,
-        "max_depth": 6,
-        "learning_rate": 0.01,
-        "subsample": 0.872,
-        "colsample_bytree": 0.605,
-        "min_child_weight": 1,
-        "gamma": 2.54,
-        "reg_alpha": 0.202,
-        "reg_lambda": 8.35,
-        "enable_categorical": True,
-    }
-
-    params_model_away = {
-        "objective": "count:poisson",
-        "n_estimators": 274,
-        "max_depth": 3,
-        "learning_rate": 0.034,
-        "subsample": 0.624,
-        "colsample_bytree": 0.622,
-        "min_child_weight": 2,
-        "gamma": 0.0133,
-        "reg_alpha": 0.449,
-        "reg_lambda": 2.53,
-        "enable_categorical": True,
-    }
-
-    model_home = XGBRegressor(**params_model_home)
-    model_away = XGBRegressor(**params_model_away)
+    model_home = XGBRegressor(**MODEL_PARAMS["Home"])
+    model_away = XGBRegressor(**MODEL_PARAMS["Away"])
 
     model_home.fit(Xtrain, ytrain["GoalsFor_Home"], verbose=0)
     model_away.fit(Xtrain, ytrain["GoalsFor_Away"], verbose=0)

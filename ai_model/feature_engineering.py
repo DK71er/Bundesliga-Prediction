@@ -1,10 +1,7 @@
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+from ai_model.config import PROCESSED_DIR
 
 
 def rename_cols(df: pd.DataFrame) -> pd.DataFrame:

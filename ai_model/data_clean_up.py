@@ -1,9 +1,6 @@
-from pathlib import Path
-
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = REPO_ROOT / "data" / "raw"
+from ai_model.config import PROCESSED_DIR, RAW_DIR
 
 def make_file_paths(division: int) -> list[str]:
     files = []
@@ -17,7 +14,7 @@ def make_file_paths(division: int) -> list[str]:
 def concat_csvs(d_files):
     dfs = []
     for index, file in enumerate(d_files):
-        df = pd.read_csv(DATA_DIR / file)
+        df = pd.read_csv(RAW_DIR / file)
         df["Season"] = 2010 + int(index)
         dfs.append(df)
 
@@ -40,7 +37,6 @@ d2_all_filtered = d2_all[keep_cols]
 
 d1_all_filtered = d1_all_filtered.dropna(subset=["HS"]) #filter the one game with NaNs
 
-PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
 if __name__ == "__main__":

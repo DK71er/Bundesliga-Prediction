@@ -1,24 +1,21 @@
-from pathlib import Path
-
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+from ai_model.config import NON_FEATURE_COLS, PROCESSED_DIR, TARGET_COLS, VAL_SEASON
 
 
 def train_test_val_split(df: pd.DataFrame):
     def x_y_split(df: pd.DataFrame):
-        y = df[["GoalsFor_Home", "GoalsFor_Away"]]
-        x = df.drop(columns=["GoalsFor_Home", "GoalsFor_Away"])
+        y = df[TARGET_COLS]
+        x = df.drop(columns=TARGET_COLS)
         return x, y
 
     cat_cols = df.select_dtypes(include=["object", "string"]).columns.tolist()
     for col in cat_cols:
         df[col] = df[col].astype("category")
 
-    train_mask = df["Season"] < 2023
-    val_mask = df["Season"] == 2023
-    test_mask = df["Season"] > 2023
+    train_mask = df["Season"] < VAL_SEASON
+    val_mask = df["Season"] == VAL_SEASON
+    test_mask = df["Season"] > VAL_SEASON
 
     train_df = df[train_mask]
     val_df = df[val_mask]
@@ -28,33 +25,9 @@ def train_test_val_split(df: pd.DataFrame):
     Xval, yval = x_y_split(val_df)
     Xtest, ytest = x_y_split(test_df)
 
-    feature_cols_drop = [
-        "Date",
-        "Result_Home",
-        "GoalsForHT_Home",
-        "HTResult_Home",
-        "TeamShots_Home",
-        "TeamShotsOnTarget_Home",
-        "TeamCorners_Home",
-        "TeamFouls_Home",
-        "TeamYellow_Home",
-        "TeamRed_Home",
-        "PointsFor_Home",
-        "Result_Away",
-        "GoalsForHT_Away",
-        "HTResult_Away",
-        "TeamShots_Away",
-        "TeamShotsOnTarget_Away",
-        "TeamCorners_Away",
-        "TeamFouls_Away",
-        "TeamYellow_Away",
-        "TeamRed_Away",
-        "PointsFor_Away",
-        "Div",
-    ]
-    Xtrain = Xtrain.drop(columns=feature_cols_drop)
-    Xval = Xval.drop(columns=feature_cols_drop)
-    Xtest = Xtest.drop(columns=feature_cols_drop)
+    Xtrain = Xtrain.drop(columns=NON_FEATURE_COLS)
+    Xval = Xval.drop(columns=NON_FEATURE_COLS)
+    Xtest = Xtest.drop(columns=NON_FEATURE_COLS)
 
     return Xtrain, ytrain, Xval, yval, Xtest, ytest
 

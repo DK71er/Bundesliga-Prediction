@@ -5,7 +5,8 @@ import pickle
 from scipy.stats import poisson,skellam
 from scipy.optimize import minimize, fmin
 from multiprocessing import Pool
-from pathlib import Path
+
+from ai_model.config import PROCESSED_DIR
 
 def calc_means(param_dict, homeTeam, awayTeam):
     return [np.exp(param_dict['attack_'+homeTeam] + param_dict['defence_'+awayTeam] + param_dict['home_adv']),
@@ -136,8 +137,8 @@ def check_xi(match_day):
     return xi_score
 
 def get_data():
-    d1 = pd.read_csv(DATA_DIR / "d1_clean.csv")[['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'Div']].rename(columns={'FTHG': 'HomeGoals', 'FTAG': 'AwayGoals'})
-    d2 = pd.read_csv(DATA_DIR / "d2_clean.csv")[['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'Div']].rename(columns={'FTHG': 'HomeGoals', 'FTAG': 'AwayGoals'})
+    d1 = pd.read_csv(PROCESSED_DIR / "d1_clean.csv")[['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'Div']].rename(columns={'FTHG': 'HomeGoals', 'FTAG': 'AwayGoals'})
+    d2 = pd.read_csv(PROCESSED_DIR / "d2_clean.csv")[['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'Div']].rename(columns={'FTHG': 'HomeGoals', 'FTAG': 'AwayGoals'})
 
     d1['Date'] = pd.to_datetime(d1['Date'],  format='mixed')
     d2['Date'] = pd.to_datetime(d2['Date'],  format='mixed')
@@ -151,8 +152,6 @@ def get_data():
     return combined
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = REPO_ROOT / "data" / "processed"
 my_xi = 0.00325
 
 

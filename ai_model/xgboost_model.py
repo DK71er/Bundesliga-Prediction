@@ -1,3 +1,4 @@
+from ai_model.config import MODEL_PARAMS
 from ai_model.splitting_data import Xtrain, ytrain, Xval, yval, Xtest, ytest
 from xgboost import XGBRegressor
 import pandas as pd
@@ -31,33 +32,9 @@ def eval_model():
     rmse_baseline_real()
     
 
-params_model_home = {'objective': 'count:poisson',
-                'n_estimators': 275,
-                'max_depth': 6,
-                'learning_rate': 0.01,
-                'subsample': 0.872,
-                'colsample_bytree': 0.605,
-                'min_child_weight': 1,
-                'gamma': 2.54,
-                'reg_alpha': 0.202,
-                'reg_lambda': 8.35,
-                'enable_categorical': True}
-
-params_model_away = {'objective': 'count:poisson',
-                'n_estimators': 274,
-                'max_depth': 3,
-                'learning_rate': 0.034,
-                'subsample': 0.624,
-                'colsample_bytree': 0.622,
-                'min_child_weight': 2,
-                'gamma': 0.0133,
-                'reg_alpha': 0.449,
-                'reg_lambda': 2.53,
-                'enable_categorical': True}
-
 print('Training model ...')
-model_home = XGBRegressor(**params_model_home)
-model_away = XGBRegressor(**params_model_away)
+model_home = XGBRegressor(**MODEL_PARAMS['Home'])
+model_away = XGBRegressor(**MODEL_PARAMS['Away'])
 
 model_home.fit(Xtrain, ytrain['GoalsFor_Home'],
                 eval_set=[(Xval, yval['GoalsFor_Home'])],
