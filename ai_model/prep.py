@@ -33,9 +33,9 @@ def load_raw(division: int) -> pd.DataFrame:
 
 
 def clean_all(output_dir: Path = PROCESSED_DIR) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
     # D1 has exactly one match without statistics. D2 keeps its NaNs: it has no
     # statistics at all for 2010-2016 and would lose those seasons.
-    output_dir.mkdir(parents=True, exist_ok=True)
     load_raw(1).dropna(subset=["HS"]).to_csv(output_dir / "d1_clean.csv", index=False)
     load_raw(2).to_csv(output_dir / "d2_clean.csv", index=False)
 

@@ -91,6 +91,7 @@ def find_params_model(venue: str, split, n_trials: int = 40):
     print(f"\nBest result for {venue} model:")
     print("Params:", study.best_params)
     print("Best n_estimators (early stopping):", study.best_trial.user_attrs["best_iteration"])
+    # Label kept from the old script; the value is actually Poisson log loss.
     print("Best RMSE:", study.best_value)
     return study
 

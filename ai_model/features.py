@@ -120,10 +120,9 @@ def build_features(d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
     features = pd.concat([d1_out, d2_out], ignore_index=True)
     features = features.sort_values('Date').reset_index(drop=True)
 
-    # Falls dieselbe Zeile (z.B. ein Future-Fixture eines Aufsteigers) sowohl in d1 als
-    # auch in d2 mit eingespeist wurde, existieren pro (Date, Team, Opponent, Venue)
-    # zwei Versionen: eine mit echter Rolling-Historie, eine komplett NaN (falsches
-    # Division-df fuer dieses Team). Die informativere (weniger NaNs) behalten.
+    # Future-Fixtures werden in d1 und d2 eingespeist, daher gibt es pro
+    # (Date, Team, Opponent, Venue) zwei Versionen. Behalten wird die mit weniger NaNs.
+    # Achtung: Bei Aufsteigern mit frueheren D1-Saisons kann das die veraltete D1-Form sein.
     features['_nan_count'] = features.isna().sum(axis=1)
     features = features.sort_values('_nan_count').drop_duplicates(
         subset=['Date', 'Team', 'Opponent', 'Venue'], keep='first'
@@ -144,7 +143,7 @@ def build_features(d1: pd.DataFrame, d2: pd.DataFrame) -> pd.DataFrame:
     features['Div'] = features['Div_Home']
     features['TableRankDiff'] = abs(features['TableRank_Home'] - features['TableRank_Away'])
 
-    drop_cols = [  # dropping doubeled columns due to merge
+    drop_cols = [  # dropping doubled columns due to merge
         'Season_Home', 'Season_Away', 'Div_Home', 'Div_Away',
         'Venue_Home', 'Venue_Away',
         'Opponent_Home', 'Opponent_Away',
@@ -203,8 +202,9 @@ def build_future_features(d1: pd.DataFrame, d2: pd.DataFrame, schedule: pd.DataF
     next_matchday_raw = to_raw_schema(next_matchday, d1.columns)
     sanity_check_teams(next_matchday_raw, d1, d2)
 
-    # Fed into both leagues because promoted teams only have history in D2;
-    # build_features keeps the version with fewer NaNs.
+    # Fed into both leagues because promoted teams have their recent matches in D2.
+    # build_features keeps the version with fewer NaNs. Known limitation: for teams with
+    # older D1 seasons that can be the outdated D1 form.
     features = build_features(
         pd.concat([d1, next_matchday_raw], ignore_index=True),
         pd.concat([d2, next_matchday_raw], ignore_index=True),
