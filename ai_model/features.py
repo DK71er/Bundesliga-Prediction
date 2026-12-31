@@ -23,70 +23,76 @@ def rename_cols(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _add_points(df: pd.DataFrame) -> pd.DataFrame:
+    conditions = [
+        (df['GoalsFor'] > df['GoalsAgainst']),
+        (df['GoalsFor'] == df['GoalsAgainst']),
+        (df['GoalsFor'] < df['GoalsAgainst'])
+    ]
+    choices = [3, 1, 0]
+    df['PointsFor'] = np.select(conditions, choices)
+    return df
+
+
+def _add_rolling(df: pd.DataFrame, feature: str, rolling_size: int, agg_func: str) -> pd.DataFrame:
+    new_col = f"{feature}Rolling{rolling_size}"
+    df[new_col] = df.groupby('Team')[feature].transform(lambda x: x.shift(1).rolling(rolling_size).agg(agg_func))
+    return df
+
+
+def _add_table(df: pd.DataFrame):
+    df['Matchday'] = df.groupby(['Team', 'Season']).cumcount() + 1
+    df['CumPoints'] = df.groupby(['Team', 'Season'])['PointsFor'].transform(lambda x: x.shift(1).cumsum())
+    df['TableRank'] = df.groupby(['Season', 'Matchday'])['CumPoints'].rank(method='min', ascending=False)
+    return df
+
+
+# Not a real Elo rating: it ranks CumPoints per matchday number across all seasons, so it
+# includes later seasons (leakage). Kept on purpose, the committed features depend on it.
+def _add_elo(df: pd.DataFrame) -> pd.DataFrame:
+    df['Elo'] = df.groupby('Matchday')['CumPoints'].rank(method='min', ascending=False)
+    return df
+
+
+def _add_h2h(df: pd.DataFrame) -> pd.DataFrame:
+    df['MatchupKey'] = np.where(
+        df.index.get_level_values('Team') < df['Opponent'],
+        df.index.get_level_values('Team') + '_' + df['Opponent'],
+        df['Opponent'] + '_' + df.index.get_level_values('Team')
+    )
+    df['H2H'] = (
+        df.groupby(['MatchupKey', 'Team'])['PointsFor']
+        .transform(lambda x: x.shift(1).cumsum())
+    )
+    df = df.drop(columns='MatchupKey')
+    return df
+
+
 def add_feature(df: pd.DataFrame) -> pd.DataFrame:
-
-    def add_points(df: pd.DataFrame) -> pd.DataFrame:
-        conditions = [
-            (df['GoalsFor'] > df['GoalsAgainst']),
-            (df['GoalsFor'] == df['GoalsAgainst']),
-            (df['GoalsFor'] < df['GoalsAgainst'])
-        ]
-        choices = [3, 1, 0]
-        df['PointsFor'] = np.select(conditions, choices)
-        return df
-
-    def add_rolling(df: pd.DataFrame, feature: str, rolling_size: int, agg_func: str) -> pd.DataFrame:
-        new_col = f"{feature}Rolling{rolling_size}"
-        df[new_col] = df.groupby('Team')[feature].transform(lambda x: x.shift(1).rolling(rolling_size).agg(agg_func))
-        return df
-
-    def add_table(df: pd.DataFrame):
-        df['Matchday'] = df.groupby(['Team', 'Season']).cumcount() + 1
-        df['CumPoints'] = df.groupby(['Team', 'Season'])['PointsFor'].transform(lambda x: x.shift(1).cumsum())
-        df['TableRank'] = df.groupby(['Season', 'Matchday'])['CumPoints'].rank(method='min', ascending=False)
-        return df
-
-    def add_elo(df: pd.DataFrame) -> pd.DataFrame:
-        df['Elo'] = df.groupby('Matchday')['CumPoints'].rank(method='min', ascending=False)
-        return df
-
-    def add_h2h(df: pd.DataFrame) -> pd.DataFrame:
-        df['MatchupKey'] = np.where(
-            df.index.get_level_values('Team') < df['Opponent'],
-            df.index.get_level_values('Team') + '_' + df['Opponent'],
-            df['Opponent'] + '_' + df.index.get_level_values('Team')
-        )
-        df['H2H'] = (
-            df.groupby(['MatchupKey', 'Team'])['PointsFor']
-            .transform(lambda x: x.shift(1).cumsum())
-        )
-        df = df.drop(columns='MatchupKey')
-        return df
-
     df['GoalsFor/GoalsAgainst'] = df['GoalsFor'] / df['GoalsAgainst']
     df = df.replace([np.inf, -np.inf], np.nan)
 
-    df = add_points(df)
-    df = add_rolling(df, 'PointsFor', 5, 'sum')
-    df = add_rolling(df, 'TeamCorners', 5, 'mean')
-    df = add_rolling(df, 'TeamRed', 5, 'sum')
-    df = add_rolling(df, 'TeamYellow', 5, 'sum')
-    df = add_rolling(df, 'TeamShotsOnTarget', 5, 'mean')
-    df = add_rolling(df, 'TeamShots', 5, 'mean')
-    df = add_rolling(df, 'GoalsFor', 5, 'mean')
-    df = add_rolling(df, 'GoalsAgainst', 5, 'mean')
-    df = add_rolling(df, 'TeamFouls', 5, 'mean')
+    df = _add_points(df)
+    df = _add_rolling(df, 'PointsFor', 5, 'sum')
+    df = _add_rolling(df, 'TeamCorners', 5, 'mean')
+    df = _add_rolling(df, 'TeamRed', 5, 'sum')
+    df = _add_rolling(df, 'TeamYellow', 5, 'sum')
+    df = _add_rolling(df, 'TeamShotsOnTarget', 5, 'mean')
+    df = _add_rolling(df, 'TeamShots', 5, 'mean')
+    df = _add_rolling(df, 'GoalsFor', 5, 'mean')
+    df = _add_rolling(df, 'GoalsAgainst', 5, 'mean')
+    df = _add_rolling(df, 'TeamFouls', 5, 'mean')
 
     df['GoalPerShotRolling5'] = df['GoalsForRolling5'] / df['TeamShotsRolling5']
-    df = add_rolling(df, 'GoalsFor/GoalsAgainst', 5, 'mean')
+    df = _add_rolling(df, 'GoalsFor/GoalsAgainst', 5, 'mean')
     df = df.drop(columns=['GoalsFor/GoalsAgainst'])
 
     df['PointsLastMatch'] = df.groupby('Team')['PointsFor'].transform(lambda x: x.shift(1))
 
-    df = add_table(df)
-    df = add_elo(df)
-    df = add_rolling(df, 'Elo', 30, 'mean')
-    df = add_h2h(df)
+    df = _add_table(df)
+    df = _add_elo(df)
+    df = _add_rolling(df, 'Elo', 30, 'mean')
+    df = _add_h2h(df)
 
     return df
 
