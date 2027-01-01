@@ -40,6 +40,10 @@ to a final tree-based model that predicts the scores.
 - You may commit, push and open pull requests.
 - Never merge without the owner's explicit permission. `gh pr merge` is blocked in
   `.claude/settings.json`; do not work around the block. The owner merges.
+- Before you ask the owner to merge, compare `AGENTS.md` with the branch. Update it in the same
+  pull request if it is outdated. Write the result in the pull request description:
+  `AGENTS.md check: updated` or `AGENTS.md check: no change needed`, with a short reason.
+  Repeat the check if you push more commits.
 
 ## Done means
 Tests, `ruff check` and `ruff format --check` pass, docs are updated, and the pull request explains what changed and why.
