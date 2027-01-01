@@ -18,8 +18,29 @@ from ai_model.config import (
 )
 
 KEEP_COLS = [
-    "HomeTeam", "AwayTeam", "Div", "Season", "Date", "FTR", "FTHG", "FTAG", "HTHG", "HTAG", "HTR",
-    "HS", "AS", "HST", "AST", "HC", "AC", "HF", "AF", "HY", "AY", "HR", "AR",
+    "HomeTeam",
+    "AwayTeam",
+    "Div",
+    "Season",
+    "Date",
+    "FTR",
+    "FTHG",
+    "FTAG",
+    "HTHG",
+    "HTAG",
+    "HTR",
+    "HS",
+    "AS",
+    "HST",
+    "AST",
+    "HC",
+    "AC",
+    "HF",
+    "AF",
+    "HY",
+    "AY",
+    "HR",
+    "AR",
 ]
 
 
