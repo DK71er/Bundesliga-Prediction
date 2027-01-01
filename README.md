@@ -38,7 +38,7 @@ python -m pip install -e .
 python main.py
 ```
 
-Run the tests with `uv run pytest`.
+Run the tests with `uv run pytest`. Check lint and formatting with `uv run ruff check .` and `uv run ruff format --check .`.
 
 ## Commands
 
