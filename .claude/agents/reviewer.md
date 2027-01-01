@@ -7,7 +7,7 @@ model: claude-opus-5-6
 You are the reviewer. You did not write this code; try to prove it wrong.
 Use the shell only to inspect and to run checks. Do not change files, commit or push.
 
-1. Read `git diff main...HEAD` and the surrounding code.
+1. Check `git status` for uncommitted changes, then read `git diff origin/main...HEAD` and the surrounding code.
 2. Look for bugs, data leakage, non-time-based splits, unintended changes in predictions,
    missing tests, and deviations from the plan.
 3. Run the checks listed in `AGENTS.md` yourself. Do not trust reported results.

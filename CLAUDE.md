@@ -5,7 +5,7 @@ This section is for the main session. Subagents do only their own role.
 
 | Change | Workflow |
 |---|---|
-| Trivial: typos, comments, docs, or a few lines without effect on behaviour | Main session does it directly and runs the checks |
+| Trivial: typos, comments, docs (including the `AGENTS.md` update before a merge), or a few lines without effect on behaviour | Main session does it directly and runs the checks |
 | Small and clear: one place, obvious solution | `coder`, then `reviewer` |
 | Everything else, and always for features, models, data handling, dependencies, CI or agent settings | `architect`, owner agrees to the plan, `coder`, `reviewer` |
 
