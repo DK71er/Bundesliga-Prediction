@@ -5,5 +5,24 @@
       "PowerShell(gh pr merge *)",
       "mcp__ccd_pr__set_auto_merge"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run", "--no-sync", "--project", "${CLAUDE_PROJECT_DIR}",
+              "ruff", "format", "${CLAUDE_PROJECT_DIR}"
+            ],
+            "timeout": 30,
+            "statusMessage": "Formatting Python with Ruff"
+          }
+        ]
+      }
+    ]
   }
 }

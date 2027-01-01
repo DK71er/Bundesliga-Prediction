@@ -19,8 +19,11 @@ to a final tree-based model that predicts the scores.
 - Explain the reasoning and the trade-offs.
 
 ## Commands
-- Setup: `uv sync --locked`
+- Setup: `uv sync --locked` (needed once in every new clone or worktree; the format hook depends on it)
 - Tests: `uv run --locked pytest -q`
+- Lint: `uv run --locked ruff check .` (add `--fix` for safe fixes)
+- Format check (changes nothing, as in CI): `uv run --locked ruff format --check .`
+- Apply formatting (rewrites files): `uv run --locked ruff format .`
 - Predict: `uv run python main.py` (rewrites `data/processed/future_features_md1.csv`)
 - All subcommands: `uv run python main.py --help`
 
@@ -39,4 +42,4 @@ to a final tree-based model that predicts the scores.
   `.claude/settings.json`; do not work around the block. The owner merges.
 
 ## Done means
-Tests pass, docs are updated, and the pull request explains what changed and why.
+Tests, `ruff check` and `ruff format --check` pass, docs are updated, and the pull request explains what changed and why.
