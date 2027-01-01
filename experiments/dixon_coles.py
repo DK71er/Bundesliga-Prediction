@@ -7,14 +7,16 @@ Known defects (not fixed):
 - build_temp_model needs the FTR column, which get_data does not load.
 - check_xi needs a global `data` that the worker processes do not have (Windows).
 """
-import pandas as pd
-import numpy as np
 import pickle
-from scipy.optimize import minimize
-from scipy.stats import poisson
 from multiprocessing import Pool
 
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+from scipy.stats import poisson
+
 from ai_model.config import PROCESSED_DIR
+
 
 def calc_means(param_dict, homeTeam, awayTeam):
     return [np.exp(param_dict['attack_'+homeTeam] + param_dict['defence_'+awayTeam] + param_dict['home_adv']),
